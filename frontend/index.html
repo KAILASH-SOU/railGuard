@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Fog Mode — Uncertainty-Aware Rail Connection Alerts</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --border: #1f2937;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --safe: #10b981;
+      --watch: #f59e0b;
+      --risk: #f97316;
+      --broken: #ef4444;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 16px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    header h1 { margin: 0; font-size: 20px; letter-spacing: -0.02em; }
+    header span { color: var(--muted); font-size: 13px; }
+    main {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 20px 24px 40px;
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 18px;
+    }
+    @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent);
+    }
+    label { display: block; font-size: 12px; color: var(--muted); margin: 8px 0 4px; }
+    input, select, button {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid #374151;
+      background: #0f172a;
+      color: var(--text);
+      font-size: 13px;
+    }
+    input[type="range"] { padding: 0; accent-color: var(--accent); }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    button {
+      cursor: pointer;
+      background: var(--accent);
+      color: #062133;
+      font-weight: 700;
+      border: none;
+      margin-top: 12px;
+    }
+    button.secondary {
+      background: #1f2937;
+      color: var(--text);
+      border: 1px solid #374151;
+    }
+    .presets { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 10px; }
+    .presets button { margin-top: 0; font-size: 11px; padding: 7px 6px; }
+    .right { display: flex; flex-direction: column; gap: 18px; }
+    .badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+    }
+    .SAFE { background: rgba(16,185,129,.16); color: var(--safe); }
+    .WATCH { background: rgba(245,158,11,.16); color: var(--watch); }
+    .AT_RISK { background: rgba(249,115,22,.16); color: var(--risk); }
+    .BROKEN { background: rgba(239,68,68,.18); color: var(--broken); }
+    .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 12px 0; }
+    @media (max-width: 700px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
+    .kpi { background: #0f172a; border: 1px solid var(--border); border-radius: 8px; padding: 10px; }
+    .kpi .val { font-size: 20px; font-weight: 800; }
+    .kpi .lbl { font-size: 11px; color: var(--muted); }
+    .why-box {
+      background: #0f172a;
+      border-left: 3px solid var(--accent);
+      padding: 10px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+    }
+    .why-box p { margin: 4px 0; }
+    .why-box strong { color: #e5e7eb; }
+    svg.curve { width: 100%; height: 220px; background: #0f172a; border-radius: 8px; border: 1px solid var(--border); }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-size: 11px; text-transform: uppercase; }
+    .alert-item { border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin-bottom: 8px; background: #0f172a; font-size: 12px; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .toggle-row { display: flex; gap: 14px; margin-top: 8px; align-items: center; font-size: 12px; }
+    .toggle-row label { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--text); }
+    .toggle-row input { width: auto; }
+  </style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Fog Mode <span style="color:var(--accent);font-weight:600;">railGuard</span></h1>
+    <span>Uncertainty-aware missed-connection alerts when rail feeds are patchy</span>
+  </div>
+  <span id="threshold-pill">Loading thresholds…</span>
+</header>
+
+<main>
+  <div style="display:flex;flex-direction:column;gap:18px;">
+    <section class="card">
+      <h2>1. Create Trip</h2>
+      <div class="row2">
+        <div><label>Leg 1 Train</label><input id="l1-id" value="EX101" /></div>
+        <div><label>Leg 2 Train</label><input id="l2-id" value="BR202" /></div>
+      </div>
+      <div class="row2">
+        <div><label>Origin</label><input id="l1-orig" value="Westgate" /></div>
+        <div><label>Transfer Station</label><input id="xfer" value="Central" /></div>
+      </div>
+      <div class="row2">
+        <div><label>Destination</label><input id="l2-dest" value="Homeford" /></div>
+        <div><label>Service Date</label><input id="svc-date" value="2026-12-19" /></div>
+      </div>
+      <div class="row2">
+        <div><label>Leg 1 Dep → Arr (UTC)</label><input id="l1-dep" value="18:00" /></div>
+        <div><label>Leg 1 Arr (UTC)</label><input id="l1-arr" value="18:30" /></div>
+      </div>
+      <div class="row2">
+        <div><label>Leg 2 Dep (UTC)</label><input id="l2-dep" value="18:42" /></div>
+        <div><label>Leg 2 Arr (UTC)</label><input id="l2-arr" value="19:15" /></div>
+      </div>
+      <div class="row2">
+        <div>
+          <label>Transfer Profile</label>
+          <select id="profile">
+            <option value="same_platform">Same platform</option>
+            <option value="different_platform" selected>Different platform</option>
+            <option value="step_free">Step-free route</option>
+          </select>
+        </div>
+        <div>
+          <label>Walking Pace</label>
+          <select id="pace">
+            <option value="relaxed">Relaxed</option>
+            <option value="normal" selected>Normal</option>
+            <option value="fast">Fast</option>
+          </select>
+        </div>
+      </div>
+      <label>Alert Email</label>
+      <input id="email" value="traveller@example.com" />
+      <button id="btn-create">Start Watching Trip</button>
+      <div id="trip-status" class="muted" style="margin-top:8px;">No active trip yet.</div>
+    </section>
+
+    <section class="card">
+      <h2>2. Fog Simulator</h2>
+      <label>Leg 1 Delay: <strong id="lbl-delay">0.0</strong> min</label>
+      <input id="sim-delay" type="range" min="0" max="22" step="0.5" value="0" />
+
+      <label>Update Staleness (minutes since last report): <strong id="lbl-stale">0</strong> min</label>
+      <input id="sim-stale" type="range" min="0" max="25" step="1" value="0" />
+
+      <label>Stops Remaining on Leg 1: <strong id="lbl-stops">3</strong></label>
+      <input id="sim-stops" type="range" min="0" max="6" step="1" value="3" />
+
+      <div class="toggle-row">
+        <label><input id="sim-plat" type="checkbox" checked /> Platform announced</label>
+        <label><input id="sim-cancel" type="checkbox" /> Cancelled</label>
+        <label><input id="sim-drop" type="checkbox" /> Drop update</label>
+      </div>
+
+      <button id="btn-push">Push Simulated Update</button>
+      <div class="muted" style="margin-top:10px;">3-Minute Demo Scenarios:</div>
+      <div class="presets">
+        <button class="secondary" id="preset-false">1. False Alarm Avoided</button>
+        <button class="secondary" id="preset-early">2. Early Alert</button>
+        <button class="secondary" id="preset-cancel">3. Cancellation</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="right">
+    <section class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h2 style="margin:0;">Live Risk Assessment</h2>
+        <span id="level-badge" class="badge SAFE">WAITING</span>
+      </div>
+      <div class="kpis">
+        <div class="kpi"><div class="val" id="k-prob">—</div><div class="lbl">P(miss)</div></div>
+        <div class="kpi"><div class="val" id="k-slack">—</div><div class="lbl">Mean Slack</div></div>
+        <div class="kpi"><div class="val" id="k-sd">—</div><div class="lbl">Uncertainty (±1σ)</div></div>
+        <div class="kpi"><div class="val" id="k-stale">—</div><div class="lbl">Leg 1 Age</div></div>
+      </div>
+      <div class="why-box" id="why-box">
+        <p class="muted">Create a trip and push a simulated update to see the plain-language explanation and math behind the decision.</p>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Miss-Probability Curve (vs Leg 1 Delay)</h2>
+      <svg id="risk-svg" class="curve" viewBox="0 0 640 220"></svg>
+      <div class="muted" style="margin-top:6px;">
+        Dashed orange = AT_RISK entry threshold (Bayes cost rule) • Dashed green = Schmitt hysteresis exit • Dashed amber = WATCH
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Next Catchable Services</h2>
+      <div id="alt-note" class="muted" style="margin-bottom:6px;">Shown automatically when risk rises above SAFE.</div>
+      <table>
+        <thead><tr><th>Train</th><th>Departs</th><th>Platform</th><th>Arrives</th><th>vs Plan</th></tr></thead>
+        <tbody id="alt-body"><tr><td colspan="5" class="muted">—</td></tr></tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>Alert Log (Idempotent, Deduplicated)</h2>
+      <div id="alert-log"><div class="muted">No alerts emitted yet.</div></div>
+    </section>
+  </div>
+</main>
+
+<script>
+let currentTripId = null;
+let thresholds = { at_risk: 0.333, exit: 0.200, watch: 0.14 };
+
+const $ = (id) => document.getElementById(id);
+const fmtTime = (iso) => new Date(iso).toISOString().slice(11, 16) + " UTC";
+
+async function loadHealth() {
+  try {
+    const r = await fetch("/health");
+    const d = await r.json();
+    thresholds = {
+      at_risk: d.at_risk_threshold,
+      exit: +(d.at_risk_threshold * 0.6).toFixed(3),
+      watch: d.watch_threshold
+    };
+    $("threshold-pill").textContent =
+      `Bayes R=${d.cost_ratio} • AT_RISK ≥ ${(thresholds.at_risk*100).toFixed(1)}% • Exit < ${(thresholds.exit*100).toFixed(1)}%`;
+  } catch (e) {
+    $("threshold-pill").textContent = "Offline";
+  }
+}
+
+function renderCurve(points, selectedDelay) {
+  const svg = $("risk-svg");
+  const W = 640, H = 220, padL = 44, padR = 16, padT = 16, padB = 30;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const x = (d) => padL + (d / 25) * plotW;
+  const y = (p) => padT + (1 - p) * plotH;
+
+  let out = `<rect x="0" y="0" width="${W}" height="${H}" fill="#0f172a"/>`;
+  for (const gp of [0, 0.25, 0.5, 0.75, 1]) {
+    out += `<line x1="${padL}" y1="${y(gp)}" x2="${W-padR}" y2="${y(gp)}" stroke="#1e293b"/>`;
+    out += `<text x="${padL-6}" y="${y(gp)+4}" text-anchor="end" fill="#64748b" font-size="10">${Math.round(gp*100)}%</text>`;
+  }
+  for (const gd of [0, 5, 10, 15, 20, 25]) {
+    out += `<text x="${x(gd)}" y="${H-10}" text-anchor="middle" fill="#64748b" font-size="10">${gd}m</text>`;
+  }
+  const tLine = (p, color, lbl) =>
+    `<line x1="${padL}" y1="${y(p)}" x2="${W-padR}" y2="${y(p)}" stroke="${color}" stroke-dasharray="5,4" stroke-width="1.2"/>` +
+    `<text x="${W-padR-2}" y="${y(p)-4}" text-anchor="end" fill="${color}" font-size="9">${lbl}</text>`;
+  out += tLine(thresholds.at_risk, "#f97316", `AT_RISK ${(thresholds.at_risk*100).toFixed(0)}%`);
+  out += tLine(thresholds.exit, "#10b981", `EXIT ${(thresholds.exit*100).toFixed(0)}%`);
+  out += tLine(thresholds.watch, "#f59e0b", `WATCH ${(thresholds.watch*100).toFixed(0)}%`);
+
+  if (points && points.length) {
+    const path = points.map((pt, i) => `${i===0?"M":"L"}${x(pt.delay_minutes).toFixed(1)},${y(pt.probability_miss).toFixed(1)}`).join(" ");
+    out += `<path d="${path}" fill="none" stroke="#38bdf8" stroke-width="2.5"/>`;
+    const nearest = points.reduce((best, pt) => Math.abs(pt.delay_minutes - selectedDelay) < Math.abs(best.delay_minutes - selectedDelay) ? pt : best, points[0]);
+    out += `<circle cx="${x(nearest.delay_minutes)}" cy="${y(nearest.probability_miss)}" r="5" fill="#f8fafc" stroke="#38bdf8" stroke-width="2"/>`;
+  }
+  svg.innerHTML = out;
+}
+
+function renderAssessment(a, alerts) {
+  const badge = $("level-badge");
+  badge.className = `badge ${a.level}`;
+  badge.textContent = a.level;
+
+  $("k-prob").textContent = `${(a.probability_miss * 100).toFixed(1)}%`;
+  $("k-slack").textContent = `${a.mean_slack_minutes >= 0 ? "+" : ""}${a.mean_slack_minutes.toFixed(1)}m`;
+  $("k-sd").textContent = `±${a.sd_slack_minutes.toFixed(1)}m`;
+  $("k-stale").textContent = `${a.leg1_stale_minutes.toFixed(1)}m`;
+
+  $("why-box").innerHTML = `
+    <p><strong>Summary:</strong> ${a.explanation.summary}</p>
+    <p><strong>Numbers:</strong> ${a.explanation.numbers}</p>
+    <p><strong>Freshness:</strong> ${a.explanation.freshness}</p>
+    <p><strong>What would change this:</strong> ${a.explanation.what_would_change}</p>
+  `;
+
+  const altBody = $("alt-body");
+  if (a.alternatives && a.alternatives.length) {
+    $("alt-note").textContent = a.no_service_today
+      ? "No catchable services remain today — showing first options tomorrow:"
+      : "Earliest catchable replacements (with transfer safety margin):";
+    altBody.innerHTML = a.alternatives.map(alt => `
+      <tr>
+        <td><strong>${alt.train_id}</strong>${alt.is_next_day ? " (+1d)" : ""}</td>
+        <td>${fmtTime(alt.departure_time)}</td>
+        <td>${alt.platform}</td>
+        <td>${fmtTime(alt.arrival_time)}</td>
+        <td>+${alt.minutes_later_than_plan.toFixed(0)} min</td>
+      </tr>`).join("");
+  } else {
+    $("alt-note").textContent = "Connection looks safe — no replacement needed yet.";
+    altBody.innerHTML = `<tr><td colspan="5" class="muted">—</td></tr>`;
+  }
+
+  const log = $("alert-log");
+  if (alerts && alerts.length) {
+    log.innerHTML = alerts.map(al => `
+      <div class="alert-item">
+        <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+          <span class="badge ${al.level}">${al.alert_kind === "DATA_LOST" ? "DATA LOST" : al.level}</span>
+          <span class="muted">${fmtTime(al.created_at)} • ${(al.probability_miss*100).toFixed(1)}%</span>
+        </div>
+        <div>${al.reason}</div>
+      </div>`).join("");
+  } else {
+    log.innerHTML = `<div class="muted">No alerts emitted yet.</div>`;
+  }
+}
+
+async function createTrip(simNow = null) {
+  const d = $("svc-date").value.trim();
+  const payload = {
+    service_date: d,
+    email: $("email").value.trim(),
+    transfer_profile: $("profile").value,
+    walking_pace: $("pace").value,
+    now: simNow || `${d}T${$("l1-dep").value.trim()}:00+00:00`,
+    leg1: {
+      train_id: $("l1-id").value.trim(),
+      origin: $("l1-orig").value.trim(),
+      destination: $("xfer").value.trim(),
+      scheduled_departure: `${d}T${$("l1-dep").value.trim()}:00+00:00`,
+      scheduled_arrival: `${d}T${$("l1-arr").value.trim()}:00+00:00`,
+      scheduled_platform: "4",
+      total_stops: 4
+    },
+    leg2: {
+      train_id: $("l2-id").value.trim(),
+      origin: $("xfer").value.trim(),
+      destination: $("l2-dest").value.trim(),
+      scheduled_departure: `${d}T${$("l2-dep").value.trim()}:00+00:00`,
+      scheduled_arrival: `${d}T${$("l2-arr").value.trim()}:00+00:00`,
+      scheduled_platform: "9",
+      total_stops: 3
+    }
+  };
+  const r = await fetch("/trips", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+  const data = await r.json();
+  if (!r.ok) { $("trip-status").textContent = "Error: " + data.error; return; }
+  currentTripId = data.trip.trip_id;
+  $("trip-status").textContent = `Watching ${currentTripId} (${data.trip.leg1.train_id} → ${data.trip.leg2.train_id})`;
+  renderAssessment(data.assessment, []);
+  await refreshCurve();
+}
+
+async function refreshCurve() {
+  if (!currentTripId) return;
+  const r = await fetch("/simulate/curve", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      trip_id: currentTripId,
+      delay_minutes: +$("sim-delay").value,
+      stale_minutes: +$("sim-stale").value,
+      stops_remaining: +$("sim-stops").value,
+      platform_announced: $("sim-plat").checked,
+      cancelled: $("sim-cancel").checked
+    })
+  });
+  const data = await r.json();
+  renderCurve(data.risk_curve, +$("sim-delay").value);
+}
+
+async function pushUpdate(overrides = {}) {
+  const d = $("svc-date").value.trim();
+  const simNow = overrides.now || `${d}T${$("l1-dep").value.trim()}:00+00:00`;
+  if (!currentTripId) { await createTrip(simNow); }
+  const delay = overrides.delay_minutes ?? +$("sim-delay").value;
+  const stale = overrides.stale_minutes ?? +$("sim-stale").value;
+  const stops = overrides.stops_remaining ?? +$("sim-stops").value;
+  const plat = overrides.platform_announced ?? $("sim-plat").checked;
+  const cancel = overrides.cancelled ?? $("sim-cancel").checked;
+  const drop = overrides.dropout ?? $("sim-drop").checked;
+
+  $("sim-delay").value = delay; $("lbl-delay").textContent = delay.toFixed(1);
+  $("sim-stale").value = stale; $("lbl-stale").textContent = stale;
+  $("sim-stops").value = stops; $("lbl-stops").textContent = stops;
+  $("sim-plat").checked = plat;
+  $("sim-cancel").checked = cancel;
+  $("sim-drop").checked = drop;
+
+  const r = await fetch("/simulate/push", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      trip_id: currentTripId,
+      leg: overrides.leg ?? 1,
+      delay_minutes: delay,
+      stale_minutes: stale,
+      stops_remaining: stops,
+      platform_announced: plat,
+      cancelled: cancel,
+      dropout: drop,
+      now: simNow
+    })
+  });
+  const data = await r.json();
+  renderAssessment(data.assessment, data.alerts);
+  renderCurve(data.risk_curve, delay);
+}
+
+["sim-delay", "sim-stale", "sim-stops"].forEach(id => {
+  $(id).addEventListener("input", () => {
+    $("lbl-delay").textContent = (+$("sim-delay").value).toFixed(1);
+    $("lbl-stale").textContent = $("sim-stale").value;
+    $("lbl-stops").textContent = $("sim-stops").value;
+    refreshCurve();
+  });
+});
+["sim-plat", "sim-cancel"].forEach(id => $(id).addEventListener("change", refreshCurve));
+$("btn-create").addEventListener("click", () => createTrip());
+$("btn-push").addEventListener("click", () => pushUpdate());
+
+// 3-minute demo script presets (distinct train IDs so clicking in any order stays pristine).
+$("preset-false").addEventListener("click", async () => {
+  const d = $("svc-date").value.trim();
+  $("l1-id").value = "EX101";
+  await createTrip(`${d}T18:00:00+00:00`);
+  // Single noisy 5.5m blip with fresh confirmed platform — debounce holds back AT_RISK!
+  await pushUpdate({ delay_minutes: 5.5, stale_minutes: 0, stops_remaining: 2, platform_announced: true, cancelled: false, dropout: false, now: `${d}T18:05:00+00:00` });
+});
+$("preset-early").addEventListener("click", async () => {
+  const d = $("svc-date").value.trim();
+  $("l1-id").value = "EX102";
+  await createTrip(`${d}T18:00:00+00:00`);
+  // Two consecutive updates + unannounced platform: Schmitt trigger fires AT_RISK early with next services.
+  await pushUpdate({ delay_minutes: 6.5, stale_minutes: 2, stops_remaining: 3, platform_announced: false, cancelled: false, dropout: false, now: `${d}T18:05:00+00:00` });
+  await pushUpdate({ delay_minutes: 7.5, stale_minutes: 1, stops_remaining: 2, platform_announced: false, cancelled: false, dropout: false, now: `${d}T18:07:00+00:00` });
+});
+$("preset-cancel").addEventListener("click", async () => {
+  const d = $("svc-date").value.trim();
+  $("l1-id").value = "EX103";
+  await createTrip(`${d}T18:00:00+00:00`);
+  // Cancellation bypasses debounce immediately -> BROKEN + best next services.
+  await pushUpdate({ delay_minutes: 0, stale_minutes: 0, stops_remaining: 3, platform_announced: true, cancelled: true, dropout: false, now: `${d}T18:06:00+00:00` });
+});
+
+loadHealth().then(() => renderCurve([], 0));
+</script>
+</body>
+</html>

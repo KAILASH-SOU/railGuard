@@ -1,0 +1,336 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Fog Mode (railGuard) — Uncertainty-aware missed-connection alert engine.
+  Core services: EventBridge, Lambda, DynamoDB (+ Streams), SNS.
+  Justified supporting services: IAM (least privilege), CloudWatch Logs/EMF, SQS DLQ.
+
+Parameters:
+  SimulatorSeed:
+    Type: Number
+    Default: 42
+    Description: Deterministic seed for the SimulatedFeed adapter.
+  AllowedOrigin:
+    Type: String
+    Default: "*"
+    Description: CORS origin for the trip_api Function URL (tighten in production).
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Architectures:
+      - arm64
+    MemorySize: 256
+    Timeout: 15
+    Environment:
+      Variables:
+        TRIPS_TABLE: !Ref TripsTable
+        TRAIN_STATUS_TABLE: !Ref TrainStatusTable
+        TRIP_WATCH_TABLE: !Ref TripWatchTable
+        ALERTS_TABLE: !Ref AlertsTable
+        EVENT_BUS_NAME: !Ref FogModeEventBus
+        SNS_TOPIC_ARN: !Ref FogModeAlertsTopic
+        SIMULATOR_SEED: !Ref SimulatorSeed
+        PYTHONPATH: /var/task/src
+
+Resources:
+  # =========================================================================
+  # DynamoDB Tables (4 tables, PAY_PER_REQUEST — see DESIGN.md ADR-003)
+  # =========================================================================
+  TripsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "${AWS::StackName}-Trips"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: tripId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: tripId
+          KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: expiresAt
+        Enabled: true
+
+  TrainStatusTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "${AWS::StackName}-TrainStatus"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: trainKey
+          AttributeType: S
+      KeySchema:
+        - AttributeName: trainKey
+          KeyType: HASH
+      StreamSpecification:
+        # NEW_AND_OLD_IMAGES lets risk_evaluator inspect trainKey & compare changes.
+        StreamViewType: NEW_AND_OLD_IMAGES
+      TimeToLiveSpecification:
+        AttributeName: expiresAt
+        Enabled: true
+
+  TripWatchTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "${AWS::StackName}-TripWatch"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: trainKey
+          AttributeType: S
+        - AttributeName: tripId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: trainKey
+          KeyType: HASH
+        - AttributeName: tripId
+          KeyType: RANGE
+      TimeToLiveSpecification:
+        AttributeName: expiresAt
+        Enabled: true
+
+  AlertsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "${AWS::StackName}-Alerts"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: tripId
+          AttributeType: S
+        - AttributeName: alertTimestamp
+          AttributeType: S
+      KeySchema:
+        - AttributeName: tripId
+          KeyType: HASH
+        - AttributeName: alertTimestamp
+          KeyType: RANGE
+      TimeToLiveSpecification:
+        AttributeName: expiresAt
+        Enabled: true
+
+  # =========================================================================
+  # EventBridge Custom Bus + SNS Topic + SQS Dead-Letter Queue
+  # =========================================================================
+  FogModeEventBus:
+    Type: AWS::Events::EventBus
+    Properties:
+      Name: !Sub "${AWS::StackName}-bus"
+
+  FogModeAlertsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub "${AWS::StackName}-alerts"
+      DisplayName: Fog Mode Alerts
+
+  FailureDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub "${AWS::StackName}-failure-dlq"
+      MessageRetentionPeriod: 1209600 # 14 days so failed alerts can be inspected/replayed
+
+  FailureDLQPolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues:
+        - !Ref FailureDLQ
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AllowEventBridgeDeadLetter
+            Effect: Allow
+            Principal:
+              Service: events.amazonaws.com
+            Action: sqs:SendMessage
+            Resource: !GetAtt FailureDLQ.Arn
+            Condition:
+              ArnEquals:
+                aws:SourceArn: !Sub "arn:aws:events:${AWS::Region}:${AWS::AccountId}:rule/${FogModeEventBus}/*"
+
+  # =========================================================================
+  # Lambda Functions (Least-privilege IAM scoped per function)
+  # =========================================================================
+  TripApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${AWS::StackName}-trip-api"
+      CodeUri: .
+      Handler: fogmode.handlers.trip_api.lambda_handler
+      FunctionUrlConfig:
+        AuthType: NONE # Documented tradeoff in DESIGN.md ADR-010 (hackathon demo)
+        Cors:
+          AllowOrigins:
+            - !Ref AllowedOrigin
+          AllowMethods:
+            - GET
+            - POST
+            - DELETE
+          AllowHeaders:
+            - content-type
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TripsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TrainStatusTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TripWatchTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref AlertsTable
+        - Statement:
+            - Sid: PublishRiskEventsFromSimulator
+              Effect: Allow
+              Action: events:PutEvents
+              Resource: !GetAtt FogModeEventBus.Arn
+            - Sid: ManagePerTripEmailSubscriptions
+              Effect: Allow
+              Action:
+                - sns:Subscribe
+                - sns:Unsubscribe
+                - sns:ListSubscriptionsByTopic
+                - sns:GetSubscriptionAttributes
+              Resource: !Ref FogModeAlertsTopic
+
+  FeedIngestFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${AWS::StackName}-feed-ingest"
+      CodeUri: .
+      Handler: fogmode.handlers.feed_ingest.lambda_handler
+      EventInvokeConfig:
+        MaximumRetryAttempts: 2
+        DestinationConfig:
+          OnFailure:
+            Type: SQS
+            Destination: !GetAtt FailureDLQ.Arn
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref TripsTable
+        - Statement:
+            - Sid: ConditionalWriteTrainStatusOnly
+              Effect: Allow
+              Action: dynamodb:PutItem
+              Resource: !GetAtt TrainStatusTable.Arn
+      Events:
+        PollEveryMinute:
+          Type: Schedule
+          Properties:
+            Schedule: rate(1 minute)
+            Description: Pull FeedPort updates every minute
+
+  RiskEvaluatorFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${AWS::StackName}-risk-evaluator"
+      CodeUri: .
+      Handler: fogmode.handlers.risk_evaluator.lambda_handler
+      EventInvokeConfig:
+        MaximumRetryAttempts: 2
+        DestinationConfig:
+          OnFailure:
+            Type: SQS
+            Destination: !GetAtt FailureDLQ.Arn
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TripsTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref TrainStatusTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref TripWatchTable
+        - Statement:
+            - Sid: PutRiskChangedEvents
+              Effect: Allow
+              Action: events:PutEvents
+              Resource: !GetAtt FogModeEventBus.Arn
+      Events:
+        TrainStatusStream:
+          Type: DynamoDB
+          Properties:
+            Stream: !GetAtt TrainStatusTable.StreamArn
+            StartingPosition: LATEST
+            BatchSize: 25
+            MaximumRetryAttempts: 2
+            BisectBatchOnFunctionError: true
+            DestinationConfig:
+              OnFailure:
+                Destination: !GetAtt FailureDLQ.Arn
+        StaleSweepEveryMinute:
+          Type: Schedule
+          Properties:
+            Schedule: rate(1 minute)
+            Description: Re-evaluate active trips even when no live update arrived
+
+  AlertDispatcherFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${AWS::StackName}-alert-dispatcher"
+      CodeUri: .
+      Handler: fogmode.handlers.alert_dispatcher.lambda_handler
+      EventInvokeConfig:
+        MaximumRetryAttempts: 2
+        DestinationConfig:
+          OnFailure:
+            Type: SQS
+            Destination: !GetAtt FailureDLQ.Arn
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AlertsTable
+        - Statement:
+            - Sid: PublishToFogModeTopicOnly
+              Effect: Allow
+              Action: sns:Publish
+              Resource: !Ref FogModeAlertsTopic
+      Events:
+        RiskChangedRule:
+          Type: EventBridgeRule
+          Properties:
+            EventBusName: !Ref FogModeEventBus
+            Pattern:
+              source:
+                - fogmode.risk
+              detail-type:
+                - RiskChanged
+            RetryPolicy:
+              MaximumRetryAttempts: 3
+              MaximumEventAgeInSeconds: 1800
+            DeadLetterConfig:
+              Arn: !GetAtt FailureDLQ.Arn
+
+  # =========================================================================
+  # CloudWatch Log Retention (prevents unbounded storage cost)
+  # =========================================================================
+  TripApiLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${TripApiFunction}"
+      RetentionInDays: 7
+
+  FeedIngestLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${FeedIngestFunction}"
+      RetentionInDays: 7
+
+  RiskEvaluatorLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${RiskEvaluatorFunction}"
+      RetentionInDays: 7
+
+  AlertDispatcherLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${AlertDispatcherFunction}"
+      RetentionInDays: 7
+
+Outputs:
+  TripApiUrl:
+    Description: HTTPS endpoint serving both the Fog Mode UI and REST API.
+    Value: !GetAtt TripApiFunctionUrl.FunctionUrl
+  EventBusName:
+    Description: Custom EventBridge bus for RiskChanged domain events.
+    Value: !Ref FogModeEventBus
+  SnsTopicArn:
+    Description: SNS topic for per-trip filtered alert emails.
+    Value: !Ref FogModeAlertsTopic
+  FailureDlqUrl:
+    Description: SQS Dead-Letter Queue URL for failed async evaluations/alerts.
+    Value: !Ref FailureDLQ
