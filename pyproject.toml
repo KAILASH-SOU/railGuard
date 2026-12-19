@@ -1,0 +1,63 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "fogmode"
+version = "0.1.0"
+description = "Uncertainty-aware missed-connection alert engine for patchy rail feeds (AWS serverless hackathon project)."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "Apache-2.0" }
+dependencies = []
+
+[project.optional-dependencies]
+aws = [
+    "boto3>=1.35,<2",
+]
+dev = [
+    "boto3>=1.35,<2",
+    "hypothesis>=6.112",
+    "moto[dynamodb,events,sns,sqs]>=5.0",
+    "mypy>=1.11",
+    "pytest>=8.3",
+    "ruff>=0.6",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/fogmode"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+pythonpath = ["src", "."]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["src", "tests", "evaluation"]
+
+[tool.ruff.lint]
+select = [
+    "E", "F", "I", "N", "W", "UP", "B", "SIM", "RUF", "ARG", "PTH", "T20",
+]
+ignore = [
+    "E501",  # Handled by formatter
+]
+
+[tool.ruff.lint.per-file-ignores]
+"**/evaluation/*.py" = ["T20"]  # CLI scripts print results tables
+"**/local_server.py" = ["T20"]
+"**/tests/**" = ["ARG"]         # Fixtures and stub signatures often leave params unused
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unreachable = true
+mypy_path = ["src", "."]
+explicit_package_bases = true
+packages = ["fogmode", "evaluation"]
+
+[[tool.mypy.overrides]]
+module = ["boto3", "boto3.*", "botocore", "botocore.*"]
+ignore_missing_imports = true
