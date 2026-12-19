@@ -1,0 +1,52 @@
+{
+  "seed": 2026,
+  "num_trips": 4000,
+  "config": {
+    "cost_ratio_miss_to_false": 2.0,
+    "at_risk_threshold": 0.3333,
+    "at_risk_exit_threshold": 0.2,
+    "watch_threshold": 0.14,
+    "debounce_confirm_count": 2,
+    "decision_lead_minutes": 8.0,
+    "urgency_window_minutes": 6.0,
+    "urgent_probability_floor": 0.22
+  },
+  "policies": [
+    {
+      "name": "Fog Mode (uncertainty + Schmitt + urgency)",
+      "trips": 4000,
+      "actual_misses": 1856,
+      "actual_made": 2144,
+      "false_alarm_rate": 0.4734,
+      "missed_alert_rate": 0.0086,
+      "median_lead_time_min": 33.81,
+      "avg_alerts_per_trip": 1.424,
+      "flapping_rate": 0.1605,
+      "expected_cost_per_trip": 0.2617
+    },
+    {
+      "name": "Baseline 1: Fixed delay > 5 min",
+      "trips": 4000,
+      "actual_misses": 1856,
+      "actual_made": 2144,
+      "false_alarm_rate": 0.7617,
+      "missed_alert_rate": 0.0404,
+      "median_lead_time_min": 34.66,
+      "avg_alerts_per_trip": 1.354,
+      "flapping_rate": 0.3448,
+      "expected_cost_per_trip": 0.4457
+    },
+    {
+      "name": "Baseline 2: Only when already impossible",
+      "trips": 4000,
+      "actual_misses": 1856,
+      "actual_made": 2144,
+      "false_alarm_rate": 0.4291,
+      "missed_alert_rate": 0.0577,
+      "median_lead_time_min": 33.96,
+      "avg_alerts_per_trip": 1.034,
+      "flapping_rate": 0.2457,
+      "expected_cost_per_trip": 0.2835
+    }
+  ]
+}

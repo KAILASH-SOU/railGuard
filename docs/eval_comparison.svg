@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 340" role="img" aria-label="Fog Mode evaluation comparison">
+  <rect width="100%" height="100%" rx="12" fill="#0f172a"/>
+  <text x="28" y="34" fill="#f8fafc" font-family="system-ui,-apple-system,sans-serif" font-size="18" font-weight="700">Fog Mode vs Naive Baselines (4,000 Simulated Patchy-Feed Trips)</text>
+  <text x="28" y="54" fill="#94a3b8" font-family="system-ui,-apple-system,sans-serif" font-size="12">Seed 2026 • Cost ratio R=2.0 • AT_RISK threshold=33.3% • Debounce=2</text>
+  <rect x="28" y="72" width="248" height="220" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+  <text x="40" y="94" fill="#e2e8f0" font-family="system-ui,-apple-system,sans-serif" font-size="12" font-weight="600">False-Alarm Rate (lower better)</text>
+  <line x1="44" y1="263" x2="260" y2="263" stroke="#475569" stroke-width="1"/>
+  <rect x="54" y="192.9" width="50" height="70.1" rx="4" fill="#0ea5e9"/>
+  <text x="79.0" y="186.9" text-anchor="middle" fill="#f8fafc" font-family="system-ui,-apple-system,sans-serif" font-size="12" font-weight="700">47.3%</text>
+  <text x="79.0" y="281" text-anchor="middle" fill="#cbd5e1" font-family="system-ui,-apple-system,sans-serif" font-size="10">Fog Mode</text>
+  <rect x="126" y="150.3" width="50" height="112.7" rx="4" fill="#f59e0b"/>
+  <text x="151.0" y="144.3" text-anchor="middle" fill="#f8fafc" font-family="system-ui,-apple-system,sans-serif" font-size="12" font-weight="700">76.2%</text>
+  <text x="151.0" y="281" text-anchor="middle" fill="#cbd5e1" font-family="system-ui,-apple-system,sans-serif" font-size="10">Delay > 5 min</text>
+  <rect x="198" y="199.5" width="50" height="63.5" rx="4" fill="#ef4444"/>
+  <text x="223.0" y="193.5" text-anchor="middle" fill="#f8fafc" font-family="system-ui,-apple-system,sans-serif" font-size="12" font-weight="700">42.9%</text>
+  <text x="223.0" y="281" text-anchor="middle" fill="#cbd5e1" font-family="system-ui,-apple-system,sans-serif" font-size="10">Only Impossible</text>
+  <rect x="304" y="72" width="248" height="220" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+  <text x="316" y="94" fill="#e2e8f0" font-family="system-ui,-apple-system,sans-serif" font-size="12" font-weight="600">Missed-Alert Rate (lower better)</text>
+  <line x1="320" y1="263" x2="536" y2="263" stroke="#475569" stroke-width="1"/>
+  <rect x="330" y="246.2" width="50" height="16.8" rx="4" fill="#0ea5e9"/>
+  <text x="355.0" y="240.2" text-anchor="middle" fill="#f8fafc" font-family="system-ui,-apple-system,sans-serif" font-size="12" font-weight="700">0.9%</text>
+  <text x="355.0" y="281" text-anchor="middle" fill="#cbd5e1" font-family="system-ui,-apple-system,sans-serif" font-size="10">Fog Mode</text>
+  <rect x="402" y="184.1" width="50" height="78.9" rx="4" fill="#f59e0b"/>
+  <text x="427.0" y="178.1" text-anchor="middle" fill="#f8fafc" font-family="system-ui,-apple-system,sans-serif" font-size="12" font-weight="700">4.0%</text>
+  <text x="427.0" y="281" text-anchor="middle" fill="#cbd5e1" font-family="system-ui,-apple-system,sans-serif" font-size="10">Delay > 5 min</text>
+  <rect x="474" y="150.3" width="50" height="112.7" rx="4" fill="#ef4444"/>
+  <text x="499.0" y="144.3" text-anchor="middle" fill="#f8fafc" font-family="system-ui,-apple-system,sans-serif" font-size="12" font-weight="700">5.8%</text>
+  <text x="499.0" y="281" text-anchor="middle" fill="#cbd5e1" font-family="system-ui,-apple-system,sans-serif" font-size="10">Only Impossible</text>
+  <rect x="580" y="72" width="248" height="220" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+  <text x="592" y="94" fill="#e2e8f0" font-family="system-ui,-apple-system,sans-serif" font-size="12" font-weight="600">Median Lead Time (higher better)</text>
+  <line x1="596" y1="263" x2="812" y2="263" stroke="#475569" stroke-width="1"/>
+  <rect x="606" y="153.1" width="50" height="109.9" rx="4" fill="#0ea5e9"/>
+  <text x="631.0" y="147.1" text-anchor="middle" fill="#f8fafc" font-family="system-ui,-apple-system,sans-serif" font-size="12" font-weight="700">33.8m</text>
+  <text x="631.0" y="281" text-anchor="middle" fill="#cbd5e1" font-family="system-ui,-apple-system,sans-serif" font-size="10">Fog Mode</text>
+  <rect x="678" y="150.3" width="50" height="112.7" rx="4" fill="#f59e0b"/>
+  <text x="703.0" y="144.3" text-anchor="middle" fill="#f8fafc" font-family="system-ui,-apple-system,sans-serif" font-size="12" font-weight="700">34.7m</text>
+  <text x="703.0" y="281" text-anchor="middle" fill="#cbd5e1" font-family="system-ui,-apple-system,sans-serif" font-size="10">Delay > 5 min</text>
+  <rect x="750" y="152.6" width="50" height="110.4" rx="4" fill="#ef4444"/>
+  <text x="775.0" y="146.6" text-anchor="middle" fill="#f8fafc" font-family="system-ui,-apple-system,sans-serif" font-size="12" font-weight="700">34.0m</text>
+  <text x="775.0" y="281" text-anchor="middle" fill="#cbd5e1" font-family="system-ui,-apple-system,sans-serif" font-size="10">Only Impossible</text>
+  <rect x="28" y="308" width="12" height="12" rx="3" fill="#0ea5e9"/>
+  <text x="46" y="318" fill="#cbd5e1" font-family="system-ui,-apple-system,sans-serif" font-size="12">Fog Mode</text>
+  <rect x="188" y="308" width="12" height="12" rx="3" fill="#f59e0b"/>
+  <text x="206" y="318" fill="#cbd5e1" font-family="system-ui,-apple-system,sans-serif" font-size="12">Delay > 5 min</text>
+  <rect x="348" y="308" width="12" height="12" rx="3" fill="#ef4444"/>
+  <text x="366" y="318" fill="#cbd5e1" font-family="system-ui,-apple-system,sans-serif" font-size="12">Only Impossible</text>
+</svg>
